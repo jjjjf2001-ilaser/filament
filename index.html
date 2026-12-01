@@ -252,6 +252,7 @@ dialog::backdrop{background:rgba(15,18,23,.45)}
 <section id="s-find">
  <div class="card">
   <input type="search" id="fq" placeholder="Type a colour, e.g. black / 11200 / A00-K0" autocomplete="off">
+  <div id="fscope" hidden style="font-size:11.5px;color:var(--g-d);font-weight:600;margin-top:9px"></div>
   <div class="filters" id="fmat">
 
   </div>
@@ -680,17 +681,31 @@ $('#fq').addEventListener('input',renderFind);
 function renderFind(){
   const q=$('#fq').value.trim().toLowerCase();
   const plateMode=fMat==='Build Plate';
-  $('#fsp').style.display=plateMode?'none':'';
-  let rows=CATALOG.filter(r=>r.m===fMat && (plateMode || (r.s?'1':'0')===fSp));
-  if(q) rows=rows.filter(r=>(r.c+' '+r.cc+' '+r.k+' '+cnHay(r)).toLowerCase().includes(q));
-  rows.sort((a,b)=>a.c.localeCompare(b.c));
+  const searching=!!q;
+  $('#fsp').style.display=(plateMode||searching)?'none':'';
+  $('#fmat').style.display=searching?'none':'';
+  $('#fscope').hidden=!searching;
+  let rows;
+  if(searching){
+    rows=CATALOG.filter(r=>(r.c+' '+r.cc+' '+r.e+' '+r.k+' '+r.m+' '+cnHay(r)).toLowerCase().includes(q));
+    rows.sort((a,b)=>matRank(a.m)-matRank(b.m)||a.m.localeCompare(b.m)||a.c.localeCompare(b.c));
+    $('#fscope').textContent=rows.length
+      ? 'Searching every material — '+rows.length+' match'+(rows.length===1?'':'es')
+      : 'Searching every material';
+  } else {
+    rows=CATALOG.filter(r=>r.m===fMat && (plateMode || (r.s?'1':'0')===fSp));
+    rows.sort((a,b)=>a.c.localeCompare(b.c));
+  }
   $('#fgrid').innerHTML = rows.length ? rows.map(r=>{
     const n=qtyOf(r);
     return `<div class="gi" data-id="${r.id}">
       ${(r.h||r.g)?`<div class="sw" style="background:${bg(r)}"></div>`:`<div class="sw multi"></div>`}
       <div class="gq ${n?'':'z'}">${n}</div>
-      <div class="gn">${esc(r.c)}</div><div class="gc">${isPlate(r)?esc(r.k+(r.note?' · '+r.note:'')):(r.cc||'')}</div></div>`;
-  }).join('') : '<div class="empty">No colour matches.<br>Try the other material or spool filter above.</div>';
+      <div class="gn">${esc(r.c)}</div><div class="gc">${isPlate(r)?esc(r.k+(r.note?' · '+r.note:''))
+        : (searching ? esc(r.m)+(r.s?' · SPL':' · Refill') : (r.cc||''))}</div></div>`;
+  }).join('') : (searching
+      ? '<div class="empty">Nothing in the catalogue matches &ldquo;'+esc($('#fq').value.trim())+'&rdquo;.</div>'
+      : '<div class="empty">No colour matches.<br>Try the other material or spool filter above.</div>');
 }
 $('#fgrid').onclick=e=>{const g=e.target.closest('.gi');if(!g)return;openD(CATALOG[Number(g.dataset.id)]);};
 
@@ -857,7 +872,7 @@ $('#imp').onchange=e=>{
 render();renderLog();renderFind();drawRecent();
 
 /* ---------- build / update check ---------- */
-const BUILD='20261201-1439';
+const BUILD='20261201-1445';
 let SERVERBUILD=null;
 async function checkBuild(){
   try{
@@ -865,7 +880,7 @@ async function checkBuild(){
     if(!r.ok) return;
     const v=await r.json();
     SERVERBUILD=v.build||null;
-    if(SERVERBUILD && SERVERBUILD!==BUILD){
+    if(SERVERBUILD && SERVERBUILD>BUILD){
       $('#updbar').hidden=false;
       $('#updmsg').textContent='Version '+SERVERBUILD+' is out. Your scans are kept.';
     } else {
