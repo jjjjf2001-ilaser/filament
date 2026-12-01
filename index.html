@@ -186,7 +186,7 @@ dialog::backdrop{background:rgba(15,18,23,.45)}
 </section>
 <div id="updbar" hidden style="background:#111827;color:#fff;border-radius:12px;padding:11px 13px;
  margin-top:12px;display:flex;gap:10px;align-items:center;font-size:13px">
- <span style="flex:1">A newer version is available.</span>
+ <span style="flex:1" id="updmsg">A newer version is available. Your scans are kept.</span>
  <button id="updbtn" style="border:0;background:#fff;color:#111827;font:inherit;font-size:12.5px;
   font-weight:650;padding:7px 13px;border-radius:9px;cursor:pointer">Reload</button></div>
 <section id="s-scan" class="on">
@@ -849,20 +849,6 @@ $('#imp').onchange=e=>{
         if(BY_SKU.has(sku.toUpperCase())&&q>0){ns[sku]=q;n++;}});
       stock=ns;logs.unshift({ts:Date.now(),sku:'-',name:'Backup restored ('+n+' SKUs)',delta:0,after:0,how:'import'});
       save();render();renderLog();renderFind();drawRecent();
-
-/* ---------- build / update check ---------- */
-const BUILD='20261201-1425';
-(async()=>{
-  try{
-    const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});
-    if(!r.ok) return;
-    const v=await r.json();
-    if(v.build && v.build!==BUILD){
-      $('#updbar').hidden=false;
-      $('#updbtn').onclick=()=>{ location.replace(location.pathname+'?v='+v.build); };
-    }
-  }catch(e){}
-})();
       fb.innerHTML='<div class="toast ok"><div class="tt"><b>Restored stock for '+n+' SKUs</b></div></div>';
     }catch(err){ alert('Restore failed: '+err.message); }
   };
@@ -871,18 +857,31 @@ const BUILD='20261201-1425';
 render();renderLog();renderFind();drawRecent();
 
 /* ---------- build / update check ---------- */
-const BUILD='20261201-1425';
-(async()=>{
+const BUILD='20261201-1439';
+let SERVERBUILD=null;
+async function checkBuild(){
   try{
     const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});
     if(!r.ok) return;
     const v=await r.json();
-    if(v.build && v.build!==BUILD){
+    SERVERBUILD=v.build||null;
+    if(SERVERBUILD && SERVERBUILD!==BUILD){
       $('#updbar').hidden=false;
-      $('#updbtn').onclick=()=>{ location.replace(location.pathname+'?v='+v.build); };
+      $('#updmsg').textContent='Version '+SERVERBUILD+' is out. Your scans are kept.';
+    } else {
+      $('#updbar').hidden=true;
     }
   }catch(e){}
-})();
+}
+$('#updbtn').onclick=async()=>{
+  const b=$('#updbtn'); b.textContent='Updating…'; b.disabled=true;
+  try{ if(window.caches && caches.keys){ const ks=await caches.keys(); await Promise.all(ks.map(k=>caches.delete(k))); } }catch(e){}
+  const base=location.href.split('#')[0].split('?')[0];
+  try{ location.replace(base+'?v='+Date.now()); }
+  catch(e){ try{ location.href=base+'?v='+Date.now(); }catch(_){ location.reload(); } }
+  setTimeout(()=>{ try{ location.reload(); }catch(e){} },1500);
+};
+checkBuild();
 $('#sub').textContent=MATERIALS.join(' · ')+' — '+CATALOG.length+' SKUs · build '+BUILD;
 </script>
 <script>
