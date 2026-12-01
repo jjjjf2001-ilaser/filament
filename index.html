@@ -137,6 +137,19 @@ dialog::backdrop{background:rgba(15,18,23,.45)}
 .logrow .t{flex:0 0 auto;font-size:10.5px;color:var(--mut)}
 .logrow .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tools{display:flex;gap:7px;flex-wrap:wrap}
+.addbatch{background:#f0fdf4;border:1.5px solid #bbf7d0;border-radius:13px;padding:12px;margin-top:14px}
+.addbatch.out{background:#fff1f2;border-color:#fecdd3}
+.addbatch .lbl{font-size:10.5px;font-weight:700;letter-spacing:.05em;color:var(--g-d);text-transform:uppercase}
+.addbatch.out .lbl{color:#be123c}
+.stepper{display:flex;align-items:center;gap:8px;margin-top:9px}
+.stepper button{width:42px;height:42px;border:1.5px solid var(--line);background:var(--card);border-radius:11px;
+ font:inherit;font-size:19px;font-weight:650;cursor:pointer;line-height:1}
+.stepper input{flex:1;text-align:center;font:inherit;font-size:19px;font-weight:700;padding:9px 4px;
+ border:1.5px solid var(--line);border-radius:11px;background:var(--card);font-variant-numeric:tabular-nums;min-width:0}
+.addb{width:100%;margin-top:9px;border:0;background:var(--g);color:#fff;font:inherit;font-size:14.5px;
+ font-weight:650;padding:13px;border-radius:11px;cursor:pointer}
+.addbatch.out .addb{background:#e11d48}
+.adjlbl{font-size:10.5px;font-weight:600;letter-spacing:.04em;color:var(--mut);text-transform:uppercase;margin-top:16px}
 .pickcard{display:flex;gap:14px;align-items:center;background:var(--card);border-radius:16px;
  box-shadow:var(--sh);padding:18px;margin-bottom:13px;cursor:pointer;transition:.12s}
 .pickcard:active{transform:scale(.985)}
@@ -701,10 +714,32 @@ function openD(r){
     <div class="dm">${isPlate(r)
       ? `Fits <b>${esc(r.fit)}</b><br>${money(r)} each (excl. GST) · ${n} pcs in stock`
       : `Single-spool EAN <code>${r.e}</code><br>${money(r)} each · ${n>=10?Math.floor(n/10)+' carton(s) + '+(n%10)+' spools':n+' spools'}`}</div>
+    <div class="addbatch ${dir<0?'out':''}">
+      <div class="lbl">Add to the batch — ${dir<0?'Scan OUT':'Scan IN'}</div>
+      <div class="stepper">
+        <button id="qminus">−</button>
+        <input type="number" id="dqty" inputmode="numeric" value="${isPlate(r)?1:mode}" min="1">
+        <button id="qplus">+</button>
+      </div>
+      <button class="addb" id="addbatch">${dir<0?'Take':'Add'} <span id="qecho">${isPlate(r)?1:mode}</span> ${unitOf(r)} ${dir<0?'out':'in'}</button>
+    </div>
+    <div class="adjlbl">Correct the stock figure only (not in the batch)</div>
     <div class="adj">${isPlate(r)
       ? `<button class="minus" data-a="-1">−1</button><button class="plus" data-a="1">+1</button>`
       : `<button class="minus" data-a="-10">−10</button><button class="minus" data-a="-1">−1</button><button class="plus" data-a="1">+1</button><button class="plus" data-a="10">+10</button>`}</div>
     <button class="close">Close</button>`;
+  const dq=$('#dqty'), echo=$('#qecho');
+  const step=isPlate(r)?1:(mode===10?10:1);
+  const syncEcho=()=>{ echo.textContent=Math.max(1,parseInt(dq.value,10)||1); };
+  $('#qminus').onclick=()=>{ dq.value=Math.max(1,(parseInt(dq.value,10)||1)-step); syncEcho(); };
+  $('#qplus').onclick=()=>{ dq.value=(parseInt(dq.value,10)||0)+step; syncEcho(); };
+  dq.oninput=syncEcho;
+  $('#addbatch').onclick=()=>{
+    const q=Math.max(1,parseInt(dq.value,10)||1);
+    dlg.close();
+    commit(r,q,'manual');
+    activateTab('s-scan');
+  };
   const cp=$('#cp'); if(cp) cp.onclick=async()=>{
     try{ await navigator.clipboard.writeText(r.k); cp.textContent='Copied ✓';
       setTimeout(()=>{cp.textContent='Copy full SKU'},1600); }catch(e){ cp.textContent='Copy failed — long-press the line above'; } };
@@ -816,7 +851,7 @@ $('#imp').onchange=e=>{
       save();render();renderLog();renderFind();drawRecent();
 
 /* ---------- build / update check ---------- */
-const BUILD='20261120-2316';
+const BUILD='20261201-1425';
 (async()=>{
   try{
     const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});
@@ -836,7 +871,7 @@ const BUILD='20261120-2316';
 render();renderLog();renderFind();drawRecent();
 
 /* ---------- build / update check ---------- */
-const BUILD='20261120-2316';
+const BUILD='20261201-1425';
 (async()=>{
   try{
     const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});
@@ -1113,6 +1148,12 @@ function moveCam(){
   const cw=$('#camwrap'); if(!cw) return;
   const slot = APPMODE==='machine' ? $('#m-camslot') : $('#f-camslot');
   if(slot && cw.parentElement!==slot) slot.appendChild(cw);
+}
+function activateTab(sec){
+  const t=[...$('#tabs').children].find(x=>x.dataset.sec===sec);
+  if(!t) return;
+  [...$('#tabs').children].forEach(x=>x.setAttribute('aria-selected', x===t));
+  stopCam(); showSection(sec); moveCam(); window.scrollTo(0,0);
 }
 $('#tabs').onclick=e=>{
   const t=e.target.closest('.tab'); if(!t) return;
